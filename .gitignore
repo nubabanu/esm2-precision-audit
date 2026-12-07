@@ -1,0 +1,23 @@
+# Local HF Space bundle and draft notes (published separately)
+hf-space-esm2/
+hf_blog_esm2.md
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.eggs/
+*.egg-info/
+dist/
+build/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
