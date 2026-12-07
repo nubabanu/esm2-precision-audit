@@ -2,6 +2,8 @@
 
 <p>
   <a href="https://github.com/zuhalsicim/esm2-precision-audit/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/esm2-precision-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952003"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952003.svg" alt="DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="Preprint DOI"></a>
   <a href="https://huggingface.co/spaces/ZuhalSicim/esm2-precision-explorer"><img src="https://img.shields.io/badge/HF%20Space-esm2--precision--explorer-0F766E.svg" alt="HF Space: ZuhalSicim/esm2-precision-explorer"></a>
   <a href="https://huggingface.co/collections/ZuhalSicim/silent-failures-in-scientific-ml-6b17000a07f893ece435e6a7"><img src="https://img.shields.io/badge/HF%20Collection-Silent%20Failures%20in%20SciML-1B6B73.svg" alt="HF Collection: Silent Failures in Scientific ML"></a>
   <a href="https://zuhalsicimkaradavut.com/blog/esm2-precision-audit/"><img src="https://img.shields.io/badge/Write--Up-zuhalsicimkaradavut.com-2C3E50.svg" alt="Canonical Write-Up"></a>
@@ -118,4 +120,6 @@ python make_hero_chart.py
 - Technical Write-Up: [zuhalsicimkaradavut.com/blog/esm2-precision-audit/](https://zuhalsicimkaradavut.com/blog/esm2-precision-audit/)
 - Hugging Face Collection: [Silent Failures in Scientific ML](https://huggingface.co/collections/ZuhalSicim/silent-failures-in-scientific-ml-6b17000a07f893ece435e6a7)
 - Audited Checkpoints: [facebook/esm2_t6_8M_UR50D](https://huggingface.co/facebook/esm2_t6_8M_UR50D) and [facebook/esm2_t12_35M_UR50D](https://huggingface.co/facebook/esm2_t12_35M_UR50D)
+- Software Archive (`v0.1.0`): [10.5281/zenodo.24952003](https://doi.org/10.5281/zenodo.24952003)
+- Companion 5-Domain Preprint: [10.5281/zenodo.24952062](https://doi.org/10.5281/zenodo.24952062)
 - Citation metadata: [CITATION.cff](CITATION.cff)
