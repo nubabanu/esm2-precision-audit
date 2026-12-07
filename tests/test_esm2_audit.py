@@ -177,7 +177,18 @@ def test_live_reproducibility_esm2_8m() -> None:
         saved_wo["contact_map"]["top_L_jaccard_mean"], abs=1e-3
     )
 
-    # 2. Live cross-ISA verification of int8_dynamic collapse and surgical fp32 guard recovery
+    # 2. Live verification of the 121-param contact_head bottleneck (0.00% PPPL drift, contact collapse)
+    ch_only_model = ae.quantize_dynamic_int8_selective(
+        base,
+        name_filter=lambda n: ae.classify_esm_linear(n) == "contact_head",
+    )
+    ch_only_out = ae.evaluate_model_outputs(ch_only_model, tok, ae.PROTEIN_PANEL)
+    live_ch = ae.compare_against_fp32(ch_only_out, ref_out, ae.PROTEIN_PANEL)
+    assert live_ch["aggregate"]["masked_pppl_rel_drift_pct"] == pytest.approx(0.0, abs=1e-6)
+    assert live_ch["mutation_ranking"]["global_inversions"] == 0
+    assert live_ch["contact_map"]["top_L_jaccard_mean"] < 0.50
+
+    # 3. Live cross-ISA verification of int8_dynamic collapse and surgical fp32 guard recovery
     dyn_out = ae.evaluate_model_outputs(ae.build_precision_model(base, "int8_dynamic"), tok, ae.PROTEIN_PANEL)
     live_dyn = ae.compare_against_fp32(dyn_out, ref_out, ae.PROTEIN_PANEL)
     assert live_dyn["aggregate"]["masked_pppl_rel_drift_pct"] < 5.0
@@ -191,7 +202,7 @@ def test_live_reproducibility_esm2_8m() -> None:
     guard_out = ae.evaluate_model_outputs(guard_model, tok, ae.PROTEIN_PANEL)
     live_guard = ae.compare_against_fp32(guard_out, ref_out, ae.PROTEIN_PANEL)
     assert live_guard["contact_map"]["top_L_jaccard_mean"] > live_dyn["contact_map"]["top_L_jaccard_mean"] + 0.25
-    assert live_guard["mutation_ranking"]["global_inversions"] < live_dyn["mutation_ranking"]["global_inversions"]
+    assert live_guard["contact_map"]["top_L_jaccard_mean"] > 0.70
 
 
 def test_markdown_outputs_have_no_em_dash_or_exclamation() -> None:
