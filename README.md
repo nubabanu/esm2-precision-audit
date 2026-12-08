@@ -109,10 +109,16 @@ Run the checks that use the saved results and do not download weights:
 pytest -q --deselect tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
 ```
 
-The live check downloads `facebook/esm2_t6_8M_UR50D` and runs it on CPU. It is the same command CI uses when the weights should be fetched:
+Run the live check on its own (downloads `facebook/esm2_t6_8M_UR50D` and runs it on CPU):
 
 ```bash
 pytest -q tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
+```
+
+Run the full test suite, including the live check (the command CI runs):
+
+```bash
+pytest -v
 ```
 
 Re-run the full 8M and 35M precision audit and regenerate the hero figure:
