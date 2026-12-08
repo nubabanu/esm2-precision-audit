@@ -103,10 +103,16 @@ pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.8.0"
 pip install -r requirements.txt
 ```
 
-Run the verification suite (includes a live reproducibility check against `facebook/esm2_t6_8M_UR50D`):
+Run the checks that use the saved results and do not download weights:
 
 ```bash
-pytest -v
+pytest -q --deselect tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
+```
+
+The live check downloads `facebook/esm2_t6_8M_UR50D` and runs it on CPU. It is the same command CI uses when the weights should be fetched:
+
+```bash
+pytest -q tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
 ```
 
 Re-run the full 8M and 35M precision audit and regenerate the hero figure:
