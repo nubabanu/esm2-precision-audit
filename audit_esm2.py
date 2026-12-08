@@ -957,6 +957,39 @@ def audit_single_model(model_id: str, panel: Sequence[ProteinEntry] = PROTEIN_PA
 # Markdown Summary Writer
 # ---------------------------------------------------------------------------
 
+def attention_guard_saved_field_regression(
+    full_row: Dict[str, Any],
+    guard_row: Dict[str, Any],
+) -> Optional[Tuple[float, float, int, int]]:
+    """Compare an attention fp32 guard with the unguarded regime on saved fields.
+
+    Returns ``(guard_pppl, full_pppl, guard_inversions, full_inversions)`` when
+    the guard is worse on both masked PPPL relative drift and global inversions.
+    A guard that is not worse on both fields returns ``None``.
+    """
+    guard_pppl = float(guard_row["aggregate"]["masked_pppl_rel_drift_pct"])
+    full_pppl = float(full_row["aggregate"]["masked_pppl_rel_drift_pct"])
+    guard_inv = int(guard_row["mutation_ranking"]["global_inversions"])
+    full_inv = int(full_row["mutation_ranking"]["global_inversions"])
+    if guard_pppl > full_pppl and guard_inv > full_inv:
+        return guard_pppl, full_pppl, guard_inv, full_inv
+    return None
+
+
+def format_attention_guard_regression(
+    model_id: str,
+    regime: str,
+    comparison: Tuple[float, float, int, int],
+) -> str:
+    """State that the attention fp32 guard is worse on the saved comparison fields."""
+    guard_pppl, full_pppl, guard_inv, full_inv = comparison
+    return (
+        f"On `{model_id}`, the `{regime}` surgical fp32 guard that keeps only `attention` in fp32 "
+        f"is worse than the full model on the saved fields: masked PPPL relative drift "
+        f"{guard_pppl:.2f}% versus {full_pppl:.2f}%, and {guard_inv} global inversions versus {full_inv}."
+    )
+
+
 def render_markdown_summary(report: Dict[str, Any]) -> str:
     """Render a clean, em-dash-free, exclamation-free Markdown report from measured JSON."""
     lines: List[str] = []
@@ -1071,6 +1104,13 @@ def render_markdown_summary(report: Dict[str, Any]) -> str:
                     f"{mg['mutation_ranking']['top5_destabilizing_overlap']}/5 | "
                     f"{mg['contact_map']['top_L_jaccard_mean']:.3f} |"
                 )
+            regression = attention_guard_saved_field_regression(
+                full_r,
+                att["surgical_fp32_guard_single_group"]["attention"],
+            )
+            if regression is not None:
+                lines.append("")
+                lines.append(format_attention_guard_regression(model_id, regime, regression))
             lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"

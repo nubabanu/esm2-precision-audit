@@ -35,6 +35,8 @@ Top logit driver: `ffn`; top ranking-inversion driver: `ffn`; top contact-drift 
 | Surgical guard: keep `attention+lm_head` in `fp32` | 34.4% | 2.19% | 1.95% | 0.8896 | 85 | 4/5 | 0.464 |
 | Surgical guard: keep `ffn+lm_head` in `fp32` | 67.1% | 1.14% | 1.30% | 0.9688 | 24 | 5/5 | 0.465 |
 
+On `facebook/esm2_t6_8M_UR50D`, the `int8_dynamic` surgical fp32 guard that keeps only `attention` in fp32 is worse than the full model on the saved fields: masked PPPL relative drift 1.84% versus 1.76%, and 99 global inversions versus 89.
+
 ### 2. Layer-Group Attribution and Surgical `fp32` Guard (`bf16`)
 
 Top logit driver: `lm_head`; top ranking-inversion driver: `attention`; top contact-drift driver: `contact_head`.
@@ -86,6 +88,8 @@ Top logit driver: `ffn`; top ranking-inversion driver: `ffn`; top contact-drift 
 | Surgical guard: keep `lm_head+contact_head` in `fp32` | 0.7% | 3.07% | 1.87% | 0.9416 | 45 | 5/5 | 0.740 |
 | Surgical guard: keep `attention+lm_head` in `fp32` | 33.8% | 2.68% | 5.26% | 0.9260 | 57 | 4/5 | 0.451 |
 | Surgical guard: keep `ffn+lm_head` in `fp32` | 66.9% | 1.18% | 1.17% | 0.9688 | 24 | 5/5 | 0.434 |
+
+On `facebook/esm2_t12_35M_UR50D`, the `int8_dynamic` surgical fp32 guard that keeps only `attention` in fp32 is worse than the full model on the saved fields: masked PPPL relative drift 5.80% versus 2.01%, and 79 global inversions versus 64.
 
 ### 2. Layer-Group Attribution and Surgical `fp32` Guard (`bf16`)
 
