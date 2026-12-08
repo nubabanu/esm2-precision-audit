@@ -1,0 +1,13 @@
+[tool.ruff]
+line-length = 120
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["ARG", "BLE"]
+
+[tool.vulture]
+min_confidence = 60
+paths = ["audit_esm2.py", "make_hero_chart.py"]
+exclude = [".venv"]
+# nn.Module.forward is called by PyTorch, not by name in this repository.
+ignore_names = ["forward"]

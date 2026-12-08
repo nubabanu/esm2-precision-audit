@@ -353,6 +353,24 @@ def build_precision_model(base_model: nn.Module, precision: str) -> nn.Module:
     raise ValueError(f"Unsupported precision mode: {precision}")
 
 
+def build_selective_regime(
+    base_model: nn.Module,
+    regime: str,
+    name_filter: Callable[[str], bool],
+) -> nn.Module:
+    """Quantize or cast only the linear layers selected by name_filter.
+
+    ``bf16`` is an explicit regime. An unknown name is not treated as bfloat16.
+    """
+    if regime == "int8_dynamic":
+        return quantize_dynamic_int8_selective(base_model, name_filter)
+    if regime == "int8_weight_only":
+        return quantize_weight_only_int8(base_model, name_filter)
+    if regime == "bf16":
+        return cast_linear_selective(base_model, torch.bfloat16, name_filter)
+    raise ValueError(f"Unknown precision regime: {regime}")
+
+
 # ---------------------------------------------------------------------------
 # Contact Prediction Helper (exact EsmContactPredictionHead, quantized-safe)
 # ---------------------------------------------------------------------------
@@ -657,7 +675,6 @@ def evaluate_model_outputs(
     masked_site_logits_rows: List[np.ndarray] = []
     delta_logp_scores: List[float] = []
     wt_token_ids: List[int] = []
-    mut_token_ids: List[int] = []
     mutation_records: List[Dict[str, Any]] = []
 
     with torch.no_grad():
@@ -681,7 +698,6 @@ def evaluate_model_outputs(
             for row_idx, (pos, wt_aa, mut_aa, _role) in enumerate(entry.mutations):
                 tok_pos = pos  # index 0 is <cls>, so 1-based residue pos maps to tok_pos
                 wt_id = int(tokenizer.convert_tokens_to_ids(wt_aa))
-                mut_id = int(tokenizer.convert_tokens_to_ids(mut_aa))
                 if int(batch_ids[row_idx, tok_pos].item()) != wt_id:
                     raise ValueError(
                         f"Tokenizer alignment mismatch in {entry.name} pos {pos}: "
@@ -690,7 +706,6 @@ def evaluate_model_outputs(
                 batch_ids[row_idx, tok_pos] = mask_id
                 site_token_positions.append(tok_pos)
                 wt_token_ids.append(wt_id)
-                mut_token_ids.append(mut_id)
 
             out_masked = model(input_ids=batch_ids, attention_mask=batch_mask, output_attentions=False)
             logits_m = out_masked.logits.detach().cpu().float()  # (n_mut, T, V)
@@ -722,7 +737,6 @@ def evaluate_model_outputs(
         "masked_site_logits": np.stack(masked_site_logits_rows, axis=0),
         "delta_log_p": np.asarray(delta_logp_scores, dtype=np.float64),
         "wt_token_ids": np.asarray(wt_token_ids, dtype=np.int64),
-        "mut_token_ids": np.asarray(mut_token_ids, dtype=np.int64),
         "mutation_records": mutation_records,
     }
 
@@ -858,12 +872,7 @@ def audit_single_model(model_id: str, panel: Sequence[ProteinEntry] = PROTEIN_PA
         for g in LAYER_GROUPS:
             # Quantize / cast ONLY group g
             only_g = lambda name, grp=g: classify_esm_linear(name) == grp
-            if target_regime == "int8_dynamic":
-                m_only = quantize_dynamic_int8_selective(base_model, only_g)
-            elif target_regime == "int8_weight_only":
-                m_only = quantize_weight_only_int8(base_model, only_g)
-            else:
-                m_only = cast_linear_selective(base_model, torch.bfloat16, only_g)
+            m_only = build_selective_regime(base_model, target_regime, only_g)
             res_only = compare_against_fp32(evaluate_model_outputs(m_only, tokenizer, panel), ref_out, panel)
             single_group[g] = res_only
             print(
@@ -876,12 +885,7 @@ def audit_single_model(model_id: str, panel: Sequence[ProteinEntry] = PROTEIN_PA
 
             # Surgical guard: quantize / cast ALL groups EXCEPT group g (keep ONLY group g in fp32)
             except_g = lambda name, grp=g: classify_esm_linear(name) != grp
-            if target_regime == "int8_dynamic":
-                m_guard = quantize_dynamic_int8_selective(base_model, except_g)
-            elif target_regime == "int8_weight_only":
-                m_guard = quantize_weight_only_int8(base_model, except_g)
-            else:
-                m_guard = cast_linear_selective(base_model, torch.bfloat16, except_g)
+            m_guard = build_selective_regime(base_model, target_regime, except_g)
             res_guard = compare_against_fp32(evaluate_model_outputs(m_guard, tokenizer, panel), ref_out, panel)
             res_guard["fp32_kept_group"] = g
             res_guard["fp32_linear_param_share_pct"] = arch_summary["groups"][g]["share_of_linear_pct"]
@@ -919,12 +923,7 @@ def audit_single_model(model_id: str, panel: Sequence[ProteinEntry] = PROTEIN_PA
             ("ffn+lm_head", {"ffn", "lm_head"}),
         ):
             except_set = lambda name, ks=keep_set: classify_esm_linear(name) not in ks
-            if target_regime == "int8_dynamic":
-                m_mg = quantize_dynamic_int8_selective(base_model, except_set)
-            elif target_regime == "int8_weight_only":
-                m_mg = quantize_weight_only_int8(base_model, except_set)
-            else:
-                m_mg = cast_linear_selective(base_model, torch.bfloat16, except_set)
+            m_mg = build_selective_regime(base_model, target_regime, except_set)
             res_mg = compare_against_fp32(evaluate_model_outputs(m_mg, tokenizer, panel), ref_out, panel)
             lin_share = sum(arch_summary["groups"][k]["share_of_linear_pct"] for k in keep_set)
             mod_share = sum(arch_summary["groups"][k]["share_of_model_pct"] for k in keep_set)

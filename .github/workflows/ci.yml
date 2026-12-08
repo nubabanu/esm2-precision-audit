@@ -36,5 +36,12 @@ jobs:
           pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.9.1"
           pip install transformers numpy scipy matplotlib pytest
 
+      - name: Fail on dead code and duplicated blocks
+        run: |
+          pip install vulture ruff pylint==3.3.7
+          vulture
+          ruff check
+          pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 audit_esm2.py
+
       - name: Run pytest
         run: pytest -v
