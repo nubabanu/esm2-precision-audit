@@ -7,7 +7,7 @@
   <a href="https://huggingface.co/spaces/ZuhalSicim/esm2-precision-explorer"><img src="https://img.shields.io/badge/HF%20Space-esm2--precision--explorer-0F766E.svg" alt="HF Space: ZuhalSicim/esm2-precision-explorer"></a>
   <a href="https://huggingface.co/collections/ZuhalSicim/silent-failures-in-scientific-ml-6b17000a07f893ece435e6a7"><img src="https://img.shields.io/badge/HF%20Collection-Silent%20Failures%20in%20SciML-1B6B73.svg" alt="HF Collection: Silent Failures in Scientific ML"></a>
   <a href="https://zuhalsicimkaradavut.com/blog/esm2-precision-audit/"><img src="https://img.shields.io/badge/Write--Up-zuhalsicimkaradavut.com-2C3E50.svg" alt="Canonical Write-Up"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-52525B.svg" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-52525B.svg" alt="License: Apache-2.0"></a>
 </p>
 
 Numerical precision audit of Meta ESM-2 protein language models (`facebook/esm2_t6_8M_UR50D` and `facebook/esm2_t12_35M_UR50D`) measuring when small aggregate perplexity drift hides broken biological invariants.

@@ -5,7 +5,7 @@ title: "esm2-precision-audit"
 version: "0.1.0"
 date-released: "2026-12-07"
 doi: "10.5281/zenodo.24952003"
-license: MIT
+license: Apache-2.0
 url: "https://zuhalsicimkaradavut.com/blog/esm2-precision-audit/"
 repository-code: "https://github.com/zuhalsicim/esm2-precision-audit"
 abstract: "Controlled numerical precision audit of Meta ESM-2 (8M and 35M) showing that small masked pseudo-perplexity drift under dynamic int8 quantization hides structural contact-map collapse and missense mutation-ranking inversions, and isolating a sub-1% surgical fp32 guard (lm_head and contact_head) that recovers both invariants."
