@@ -103,7 +103,19 @@ pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.8.0"
 pip install -r requirements.txt
 ```
 
-Run the verification suite (includes a live reproducibility check against `facebook/esm2_t6_8M_UR50D`):
+Run the checks that use the saved results and do not download weights:
+
+```bash
+pytest -q --deselect tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
+```
+
+Run the live check on its own (downloads `facebook/esm2_t6_8M_UR50D` and runs it on CPU):
+
+```bash
+pytest -q tests/test_esm2_audit.py::test_live_reproducibility_esm2_8m
+```
+
+Run the full test suite, including the live check (the command CI runs):
 
 ```bash
 pytest -v
