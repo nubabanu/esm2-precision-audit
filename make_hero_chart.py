@@ -14,7 +14,6 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
 
 # Swiss scientific-editorial palette (#FAF9F5 warm paper ground)
 BG = "#FAF9F5"
@@ -31,6 +30,34 @@ GRID = "#E4E4E7"
 
 MODEL_8M = "facebook/esm2_t6_8M_UR50D"
 MODEL_35M = "facebook/esm2_t12_35M_UR50D"
+
+
+def _global_pair_count(data: dict, model: dict) -> int:
+    """Pair count from the audit JSON. Falls back to the mutation ranking the bars read."""
+    dataset = data.get("dataset")
+    if isinstance(dataset, dict) and dataset.get("n_global_pairs") is not None:
+        return int(dataset["n_global_pairs"])
+    ranking = model["precision_sweep"]["int8_dynamic"]["mutation_ranking"]
+    if ranking.get("global_pairs") is not None:
+        return int(ranking["global_pairs"])
+    n_mutations = int(ranking["n_mutations"])
+    return n_mutations * (n_mutations - 1) // 2
+
+
+def _top_l_jaccard(model: dict, from_bars: float) -> float:
+    """Int8-dynamic Top-L Jaccard. Uses the bar series when that key is absent."""
+    contact = model["precision_sweep"]["int8_dynamic"]["contact_map"]
+    if contact.get("top_L_jaccard_mean") is not None:
+        return float(contact["top_L_jaccard_mean"])
+    return float(from_bars)
+
+
+def _guard_linear_share_pct(model: dict, guard: dict) -> float:
+    """fp32 linear share of the lm_head+contact_head guard, or the sum of those groups."""
+    if guard.get("fp32_linear_param_share_pct") is not None:
+        return float(guard["fp32_linear_param_share_pct"])
+    groups = model["architecture"]["groups"]
+    return float(groups["lm_head"]["share_of_linear_pct"]) + float(groups["contact_head"]["share_of_linear_pct"])
 
 
 def render_hero_chart(json_path: Path, out_path: Path) -> None:
@@ -141,10 +168,12 @@ def render_hero_chart(json_path: Path, out_path: Path) -> None:
     pppl_35 = m35["precision_sweep"]["int8_dynamic"]["aggregate"]["masked_pppl_rel_drift_pct"]
     inv_8 = m8["precision_sweep"]["int8_dynamic"]["mutation_ranking"]["global_inversions"]
     inv_35 = m35["precision_sweep"]["int8_dynamic"]["mutation_ranking"]["global_inversions"]
+    pair_count = _global_pair_count(data, m8)
+    jaccard_drop = min(_top_l_jaccard(m8, jac_8[-1]), _top_l_jaccard(m35, jac_35[-1]))
     callout_a = (
         f"W8A8 aggregate PPPL drift: {pppl_8:.2f}% (8M), {pppl_35:.2f}% (35M)\n"
-        f"Yet {inv_8} (8M) and {inv_35} (35M) of 1,540 mutation pairs invert\n"
-        f"and long-range Top-L contact Jaccard drops to 0.42"
+        f"Yet {inv_8} (8M) and {inv_35} (35M) of {pair_count:,} mutation pairs invert\n"
+        f"and long-range Top-L contact Jaccard drops to {jaccard_drop:.2f}"
     )
     ax1.text(
         0.025,
@@ -282,10 +311,11 @@ def render_hero_chart(json_path: Path, out_path: Path) -> None:
 
     # Compact footnote placed cleanly in empty space below the 6th bar
     mg8 = m8["layer_group_attribution"]["int8_dynamic"]["surgical_fp32_guard_multi_group"]["lm_head+contact_head"]
+    guard_share_8 = _guard_linear_share_pct(m8, mg8)
     ax2.text(
         0.01,
         5.72,
-        f"ESM-2 8M replicates: 1.51% guard lifts Jaccard {m8['precision_sweep']['int8_dynamic']['contact_map']['top_L_jaccard_mean']:.3f} -> {mg8['contact_map']['top_L_jaccard_mean']:.3f} and cuts inversions {inv_8} -> {mg8['mutation_ranking']['global_inversions']}",
+        f"ESM-2 8M replicates: {guard_share_8:.2f}% guard lifts Jaccard {m8['precision_sweep']['int8_dynamic']['contact_map']['top_L_jaccard_mean']:.3f} -> {mg8['contact_map']['top_L_jaccard_mean']:.3f} and cuts inversions {inv_8} -> {mg8['mutation_ranking']['global_inversions']}",
         ha="left",
         va="center",
         fontsize=8.0,
@@ -314,7 +344,7 @@ def render_hero_chart(json_path: Path, out_path: Path) -> None:
     fig.text(
         0.5,
         0.016,
-        "Measured on facebook/esm2_t6_8M_UR50D (7.51M) and facebook/esm2_t12_35M_UR50D (33.50M)  |  7 canonical UniProt proteins (644 aa)  |  56 missense mutations (1,540 pairs)",
+        f"Measured on facebook/esm2_t6_8M_UR50D (7.51M) and facebook/esm2_t12_35M_UR50D (33.50M)  |  7 canonical UniProt proteins (644 aa)  |  56 missense mutations ({pair_count:,} pairs)",
         ha="center",
         fontsize=8.6,
         color=MUTED,
