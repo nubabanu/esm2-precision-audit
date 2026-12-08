@@ -41,7 +41,74 @@ jobs:
           pip install vulture ruff pylint==3.3.7
           vulture
           ruff check
-          pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 audit_esm2.py
+          pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 audit_esm2.py make_hero_chart.py
+          python - audit_esm2.py make_hero_chart.py <<'PY'
+          import ast
+          import io
+          import sys
+          import tokenize
+          from pathlib import Path
+
+          MIN_LINES = 8
+
+
+          def normalized_code_lines(path: Path) -> list[tuple[int, str]]:
+              source = path.read_text(encoding="utf-8")
+              tree = ast.parse(source, filename=str(path))
+              skip_lines: set[int] = set()
+              for node in ast.walk(tree):
+                  if isinstance(node, (ast.Import, ast.ImportFrom)) and node.end_lineno is not None:
+                      skip_lines.update(range(node.lineno, node.end_lineno + 1))
+                  if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.body:
+                      first = node.body[0]
+                      if (
+                          isinstance(first, ast.Expr)
+                          and isinstance(first.value, ast.Constant)
+                          and isinstance(first.value.value, str)
+                          and first.end_lineno is not None
+                          and (isinstance(node, ast.Module) or first.lineno != node.lineno)
+                      ):
+                          skip_lines.update(range(first.lineno, first.end_lineno + 1))
+
+              comment_col: dict[int, int] = {}
+              for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+                  if tok.type == tokenize.COMMENT:
+                      comment_col.setdefault(tok.start[0], tok.start[1])
+
+              code_lines: list[tuple[int, str]] = []
+              for lineno, raw in enumerate(source.splitlines(), start=1):
+                  if lineno in skip_lines:
+                      continue
+                  if lineno in comment_col:
+                      raw = raw[: comment_col[lineno]]
+                  text = raw.strip()
+                  if text:
+                      code_lines.append((lineno, text))
+              return code_lines
+
+
+          if not sys.argv[1:]:
+              raise SystemExit("No source files provided")
+
+          found = False
+          for arg in sys.argv[1:]:
+              path = Path(arg)
+              lines = normalized_code_lines(path)
+              seen: dict[tuple[str, ...], int] = {}
+              for idx in range(len(lines) - MIN_LINES + 1):
+                  window = tuple(text for _, text in lines[idx : idx + MIN_LINES])
+                  prev = seen.get(window)
+                  if prev is None:
+                      seen[window] = idx
+                  elif idx >= prev + MIN_LINES:
+                      a_start, a_end = lines[prev][0], lines[prev + MIN_LINES - 1][0]
+                      b_start, b_end = lines[idx][0], lines[idx + MIN_LINES - 1][0]
+                      print(f"Duplicate {MIN_LINES}-line block in {path}: lines {a_start}-{a_end} and {b_start}-{b_end}")
+                      found = True
+                      break
+
+          sys.exit(1 if found else 0)
+          PY
 
       - name: Run pytest
         run: pytest -v
